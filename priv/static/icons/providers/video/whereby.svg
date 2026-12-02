@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" role="img" aria-label="Whereby">
+  <!-- A rounded talk bubble holding a play glyph, in Whereby's yellow-on-dark palette. -->
+  <rect x="2.5" y="4.5" width="19" height="15" rx="7.5" fill="#0f766e"/>
+  <path d="M10 9.2v5.6l4.8-2.8z" fill="#fbbf24"/>
+</svg>
