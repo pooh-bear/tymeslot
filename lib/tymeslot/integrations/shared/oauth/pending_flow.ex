@@ -40,9 +40,15 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlow do
   @doc """
   Starts a `provider` flow for `user_id` and returns its nonce and code
   challenge.
+
+  `opts[:graph_mailbox]` (an Outlook delegation target, validated by the
+  caller's changeset path) is stored with the flow row, so the callback — not
+  the browser round-trip — decides what mailbox the integration addresses.
   """
-  @spec start(pos_integer(), atom()) :: {:ok, started()} | {:error, Ecto.Changeset.t()}
-  def start(user_id, provider) when is_integer(user_id) and is_atom(provider) do
+  @spec start(pos_integer(), atom(), keyword()) ::
+          {:ok, started()} | {:error, Ecto.Changeset.t()}
+  def start(user_id, provider, opts \\ [])
+      when is_integer(user_id) and is_atom(provider) do
     nonce = random_token()
     code_verifier = random_token()
 
@@ -51,7 +57,8 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlow do
       user_id: user_id,
       provider: Atom.to_string(provider),
       code_verifier_encrypted: Encryption.encrypt(code_verifier),
-      expires_at: DateTime.add(now(), @ttl_seconds, :second)
+      expires_at: DateTime.add(now(), @ttl_seconds, :second),
+      graph_mailbox: Keyword.get(opts, :graph_mailbox)
     }
 
     with {:ok, _flow} <- PendingFlowQueries.insert(attrs) do
@@ -60,25 +67,34 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlow do
   end
 
   @doc """
-  Consumes `user_id`'s `provider` flow `nonce` and returns its code verifier.
-  A flow already consumed, expired, or not theirs is `{:error, :flow_not_found}`,
-  and so is one whose verifier no configured key opens (its key removed from
-  the keyring mid-flow): the user starts the flow again.
+  Consumes `user_id`'s `provider` flow `nonce` and returns its code verifier
+  and, for an Outlook flow, the delegation target `graph_mailbox` it was
+  started with (nil absent). A flow already consumed, expired, or not theirs
+  is `{:error, :flow_not_found}`, and so is one whose verifier no configured
+  key opens (its key removed from the keyring mid-flow): the user starts the
+  flow again.
   """
   @spec consume(String.t() | nil, pos_integer(), atom()) ::
-          {:ok, String.t()} | {:error, :flow_not_found}
+          {:ok, String.t(), String.t() | nil} | {:error, :flow_not_found}
   def consume(nonce, user_id, provider) when is_binary(nonce) and is_atom(provider) do
     with {:ok, flow} <-
            PendingFlowQueries.consume(nonce, user_id, Atom.to_string(provider), now()),
          {:ok, code_verifier} when is_binary(code_verifier) <-
            Encryption.decrypt_with_status(flow.code_verifier_encrypted) do
-      {:ok, code_verifier}
+      {:ok, code_verifier, graph_mailbox(flow)}
     else
       _consumed_expired_or_unreadable -> {:error, :flow_not_found}
     end
   end
 
   def consume(_nonce, _user_id, _provider), do: {:error, :flow_not_found}
+
+  # A plain connect leaves the mailbox unset, which stays the signed-in
+  # user's own; an empty string means the same as nil.
+  defp graph_mailbox(%{graph_mailbox: mailbox}) when is_binary(mailbox) and mailbox != "",
+    do: mailbox
+
+  defp graph_mailbox(_flow), do: nil
 
   @doc """
   The nonce for the state of the flow started into `options[:pkce]`.

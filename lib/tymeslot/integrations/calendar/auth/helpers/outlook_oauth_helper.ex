@@ -74,7 +74,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
              "outlook",
              user_id,
              integration_id,
-             with_account(tokens, user_id)
+             with_account(tokens, user_id, flow[:graph_mailbox])
            ) do
       enqueue_initial_sync(integration)
       {:ok, integration}
@@ -138,7 +138,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
 
   # The provider account the tokens belong to, from the id token's object id,
   # so a reconnect finds the integration already connected to that account.
-  defp with_account(tokens, user_id) do
+  # `graph_mailbox`, the flow's delegation target, rides alongside: nil for a
+  # plain connect (the signed-in user's own mailbox).
+  defp with_account(tokens, user_id, graph_mailbox) do
     {provider_account_id, provider_account_email} =
       case IdToken.decode(tokens[:id_token]) do
         {:ok, claims} ->
@@ -158,7 +160,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
 
     Map.merge(tokens, %{
       provider_account_id: provider_account_id,
-      provider_account_email: provider_account_email
+      provider_account_email: provider_account_email,
+      graph_mailbox: graph_mailbox
     })
   end
 end

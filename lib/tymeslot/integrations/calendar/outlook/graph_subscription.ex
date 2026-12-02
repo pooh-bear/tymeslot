@@ -41,7 +41,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.Tokens
 
-  @delta_path "/me/calendarView/delta"
+  # The delta resource of the integration's mailbox: the signed-in user's own
+  # (`/me`), or the shared mailbox the integration is delegated to.
+  defp delta_path(%CalendarIntegrationSchema{graph_mailbox: mailbox})
+       when is_binary(mailbox) and mailbox != "",
+       do: "/users/" <> HTTP.segment(mailbox) <> "/calendarView/delta"
+
+  defp delta_path(%CalendarIntegrationSchema{}), do: "/me/calendarView/delta"
 
   @doc """
   Fetches the initial `calendarView/delta` snapshot, normalises and persists the
@@ -59,7 +65,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
       # Taken before the read; see the note in `DeltaSync.do_fetch_and_apply/2`.
       read_at = DateTime.utc_now(:microsecond)
 
-      with {:ok, {events, delta_link}} <- fetch_initial_delta(token),
+      with {:ok, {events, delta_link}} <- fetch_initial_delta(token, integration),
            {:ok, calendar_events, master_reads} <-
              normalise_delta_events(events, integration, read_at),
            :ok <-
@@ -260,7 +266,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
     client_state = Base.url_encode64(:crypto.strong_rand_bytes(32))
 
     with {:ok, subscription_attrs} <-
-           create_subscription(token, client_state, subscription_expiration(), webhook_base_url) do
+           create_subscription(
+             token,
+             integration,
+             client_state,
+             subscription_expiration(),
+             webhook_base_url
+           ) do
       persist_subscription(
         integration,
         Map.put(subscription_attrs, :graph_client_state, client_state)
@@ -292,12 +304,26 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
     end
   end
 
-  defp create_subscription(token, client_state, expiration, webhook_base_url) do
+  # The events resource the push subscription watches: the integration's
+  # mailbox, the signed-in user's (`me/events`) or the delegated shared one.
+  defp subscription_resource(%CalendarIntegrationSchema{graph_mailbox: mailbox})
+       when is_binary(mailbox) and mailbox != "",
+       do: "users/" <> HTTP.segment(mailbox) <> "/events"
+
+  defp subscription_resource(%CalendarIntegrationSchema{}), do: "me/events"
+
+  defp create_subscription(
+         token,
+         %CalendarIntegrationSchema{} = integration,
+         client_state,
+         expiration,
+         webhook_base_url
+       ) do
     body = %{
       "changeType" => "created,updated,deleted",
       "notificationUrl" => notification_url(webhook_base_url),
       "lifecycleNotificationUrl" => "#{webhook_base_url}/webhooks/outlook-lifecycle",
-      "resource" => "me/events",
+      "resource" => subscription_resource(integration),
       "expirationDateTime" => expiration,
       "clientState" => client_state
     }
@@ -320,10 +346,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
     end
   end
 
-  defp fetch_initial_delta(token) do
+  defp fetch_initial_delta(token, %CalendarIntegrationSchema{} = integration) do
     result =
       CalendarCircuitBreaker.call(:outlook, fn ->
-        Paging.delta_all(token, {:start, @delta_path, initial_delta_params()})
+        Paging.delta_all(token, {:start, delta_path(integration), initial_delta_params()})
       end)
 
     case unwrap_breaker_result(result) do

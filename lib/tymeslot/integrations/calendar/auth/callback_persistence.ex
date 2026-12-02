@@ -41,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
           required(:scope) => String.t() | nil,
           required(:provider_account_id) => String.t() | nil,
           required(:provider_account_email) => String.t() | nil,
+          optional(:graph_mailbox) => String.t() | nil,
           optional(atom()) => term()
         }
 
@@ -65,7 +66,8 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
       oauth_scope: tokens.scope,
       is_active: true,
       provider_account_id: tokens.provider_account_id,
-      provider_account_email: tokens.provider_account_email
+      provider_account_email: tokens.provider_account_email,
+      graph_mailbox: tokens[:graph_mailbox]
     }
 
     match(provider, user_id, integration_id, tokens.provider_account_id, token_attrs)

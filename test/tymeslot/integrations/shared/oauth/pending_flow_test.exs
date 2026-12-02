@@ -18,7 +18,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowTest do
       user = insert(:user)
       {:ok, %{nonce: nonce, code_challenge: challenge}} = PendingFlow.start(user.id, :outlook)
 
-      assert {:ok, verifier} = PendingFlow.consume(nonce, user.id, :outlook)
+      assert {:ok, verifier, _mailbox} = PendingFlow.consume(nonce, user.id, :outlook)
       assert byte_size(verifier) >= 43
       assert s256(verifier) == challenge
     end
@@ -28,7 +28,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowTest do
       {:ok, %{nonce: nonce}} = PendingFlow.start(user.id, :zoom)
 
       stored = Repo.get_by!(PendingFlowSchema, nonce: nonce)
-      {:ok, verifier} = PendingFlow.consume(nonce, user.id, :zoom)
+      {:ok, verifier, _mailbox} = PendingFlow.consume(nonce, user.id, :zoom)
 
       refute stored.code_verifier_encrypted =~ verifier
     end
@@ -37,7 +37,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowTest do
       user = insert(:user)
       {:ok, %{nonce: nonce}} = PendingFlow.start(user.id, :google)
 
-      assert {:ok, _verifier} = PendingFlow.consume(nonce, user.id, :google)
+      assert {:ok, _verifier, _mailbox} = PendingFlow.consume(nonce, user.id, :google)
       assert {:error, :flow_not_found} = PendingFlow.consume(nonce, user.id, :google)
     end
 
@@ -56,8 +56,8 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowTest do
         end)
         |> Enum.map(&Task.await/1)
 
-      assert Enum.count(results, &match?({:ok, _verifier}, &1)) == 1
       assert {:error, :flow_not_found} in results
+      assert Enum.count(results, &match?({:ok, _verifier, _mailbox}, &1)) == 1
     end
 
     test "refuse a flow presented by another user or at another provider" do
@@ -66,7 +66,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowTest do
 
       assert {:error, :flow_not_found} = PendingFlow.consume(nonce, insert(:user).id, :google)
       assert {:error, :flow_not_found} = PendingFlow.consume(nonce, user.id, :google_meet)
-      assert {:ok, _verifier} = PendingFlow.consume(nonce, user.id, :google)
+      assert {:ok, _verifier, _mailbox} = PendingFlow.consume(nonce, user.id, :google)
     end
 
     test "refuse a state that names no flow" do

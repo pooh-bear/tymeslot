@@ -59,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           reauth_flagged_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
-          sync_error: String.t() | nil,
+          graph_mailbox: String.t() | nil,
           google_channel_id: String.t() | nil,
           google_channel_resource_id: String.t() | nil,
           google_channel_expires_at: DateTime.t() | nil,
@@ -123,6 +123,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     field(:reauth_flagged_at, :utc_datetime)
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
+    # For an Outlook integration delegated to another mailbox than the
+    # signed-in user's (a shared mailbox, `graph@shared`): the mailbox Graph
+    # resources are addressed to, nil for the signed-in user's own (`/me`).
+    field(:graph_mailbox, :string)
     field(:sync_error, :string)
 
     # Google webhook channel fields
@@ -242,6 +246,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       :all_events_busy,
       :provider_account_id,
       :provider_account_email,
+      :graph_mailbox,
       :user_id,
       :sync_error
     ])
@@ -256,6 +261,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # boundary; this is the floor under every path.
     |> validate_length(:name, max: 255)
     |> validate_base_url_for_caldav()
+    # An Outlook delegation target, optional: set, a plain mailbox address
+    # (`local@domain`) is the only shape Graph's `/users/` resources accept,
+    # the same check `CredentialFields.mailbox/2` gives CalDAV input, minus
+    # the required-ness: an unset mailbox stays on the signed-in user's own.
+    |> validate_graph_mailbox()
     |> validate_inclusion(
       :provider,
       ProviderConfig.provider_constraint_list()
@@ -289,6 +299,31 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   # A path's sync token only describes that path while it is synced. Kept after
   # the owner deselects a calendar, it would resume a later reselection from a
   # delta that assumes the cache already holds everything before it.
+
+  # `graph_mailbox` is cast through `cast/3`'s `""`-to-nil handling, so unset
+  # stays unset. Set, it must be a single mailbox address — no whitespace, one
+  # `@` — which is all Graph addressing a `/users/` resource can act on.
+  defp validate_graph_mailbox(changeset) do
+    case get_field(changeset, :graph_mailbox) do
+      nil ->
+        changeset
+
+      mailbox when is_binary(mailbox) ->
+        if Regex.match?(~r/\A[^\s@]+@[^\s@]+\z/u, mailbox) do
+          changeset
+        else
+          add_error(changeset, :graph_mailbox,
+            message: dgettext_noop("errors", "is not a valid mailbox address")
+          )
+        end
+
+      _other ->
+        add_error(changeset, :graph_mailbox,
+          message: dgettext_noop("errors", "is not a valid mailbox address")
+        )
+    end
+  end
+
   defp prune_caldav_sync_tokens(changeset) do
     with {:ok, paths} <- fetch_change(changeset, :calendar_paths),
          %{} = tokens when map_size(tokens) > 0 <- get_field(changeset, :caldav_sync_tokens) do

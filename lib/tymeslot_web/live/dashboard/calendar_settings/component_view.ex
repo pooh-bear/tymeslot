@@ -71,6 +71,47 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         config_active={@selected_provider != nil}
         back_event="back_to_grid"
       >
+        <:mailbox_prompt :if={@outlook_mailbox_prompt}>
+          <form phx-submit="connect_provider" phx-target={@myself} class="space-y-3">
+            <input type="hidden" name="provider" value="outlook" />
+            <label class="block text-token-sm font-medium text-tymeslot-700">
+              {dgettext(
+                "dashboard_calendar_settings",
+                "Shared mailbox address (optional, e.g. bookings@yourcompany.com)"
+              )}
+              <input
+                type="email"
+                name="graph_mailbox"
+                value={@outlook_mailbox_value}
+                class="mt-1 block w-full rounded-token-lg border-2 border-tymeslot-100 px-3 py-2 text-token-sm focus:border-turquoise-300 focus:outline-none"
+                placeholder={dgettext("dashboard_calendar_settings", "bookings@yourcompany.com")}
+              />
+            </label>
+            <p class="text-token-xs text-tymeslot-500">
+              {dgettext(
+                "dashboard_calendar_settings",
+                "Leave empty to sync your own calendar. Enter a shared mailbox you can manage, and its calendar syncs instead."
+              )}
+            </p>
+            <div class="flex gap-2">
+              <button
+                type="submit"
+                class="rounded-token-lg bg-turquoise-500 px-4 py-2 text-token-sm font-semibold text-white hover:bg-turquoise-600"
+              >
+                {dgettext("dashboard_calendar_settings", "Continue")}
+              </button>
+              <button
+                type="button"
+                phx-click="outlook_mailbox_cancel"
+                phx-target={@myself}
+                class="rounded-token-lg bg-tymeslot-50 px-4 py-2 text-token-sm font-semibold text-tymeslot-600 hover:bg-tymeslot-100"
+              >
+                {dgettext("dashboard_calendar_settings", "Cancel")}
+              </button>
+            </div>
+          </form>
+        </:mailbox_prompt>
+      >
         <:config>
           <.live_component
             :if={@selected_provider != nil}

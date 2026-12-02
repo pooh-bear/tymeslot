@@ -54,6 +54,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ProviderPickerMod
 
   attr :back_event, :string, default: nil, doc: "event that returns from config to the picker"
   slot :config
+  # An optional call-out rendered above the grid — an extra prompt tied to one
+  # provider (e.g. Outlook's shared-mailbox address), owned by the parent.
+  slot :mailbox_prompt
 
   @spec provider_picker_modal(map()) :: Phoenix.LiveView.Rendered.t()
   def provider_picker_modal(assigns) do
@@ -91,6 +94,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ProviderPickerMod
 
         <div :if={@config_active}>
           {render_slot(@config)}
+        </div>
+
+        <div
+          :if={!@config_active && @mailbox_prompt != []}
+          class="mb-6 rounded-token-xl border-2 border-turquoise-100 bg-turquoise-50/50 p-4"
+        >
+          {render_slot(@mailbox_prompt)}
         </div>
 
         <div :if={!@config_active} class="space-y-6">

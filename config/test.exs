@@ -161,7 +161,7 @@ test_pool_size =
 config :tymeslot, Tymeslot.Repo,
   username: "postgres",
   password: "postgres",
-  hostname: "localhost",
+  hostname: "127.0.0.1",
   database: "tymeslot_test#{test_run_suffix}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: test_pool_size,

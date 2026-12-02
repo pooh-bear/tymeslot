@@ -63,7 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     }
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      Paging.list_all(token, "/me/calendars", params)
+      Paging.list_all(token, mailbox_root(integration) <> "/calendars", params)
     end)
   end
 
@@ -75,7 +75,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           {:ok, [calendar_event()]} | api_error()
   def list_events(%CalendarIntegrationSchema{} = integration, calendar_id, start_time, end_time) do
     params = build_events_query_params(start_time, end_time)
-    path = calendar_path(calendar_id, "/calendarView")
+    path = calendar_path(integration, calendar_id, "/calendarView")
     list_events_for_path(integration, path, params)
   end
 
@@ -87,7 +87,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           {:ok, [calendar_event()]} | api_error()
   def list_primary_events(%CalendarIntegrationSchema{} = integration, start_time, end_time) do
     params = build_events_query_params(start_time, end_time)
-    path = "/me/calendarView"
+    path = mailbox_root(integration) <> "/calendarView"
     list_events_for_path(integration, path, params)
   end
 
@@ -101,7 +101,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     with {:ok, body} <- create_body(integration, nil, event_data) do
       Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
         with {:ok, response} <-
-               make_request_with_body(:post, "/me/events", token, body,
+               make_request_with_body(:post, mailbox_root(integration) <> "/events", token, body,
                  headers: @silent_event_headers
                ) do
           {:ok, List.first(convert_to_common_format([response]))}
@@ -120,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     with {:ok, body} <- create_body(integration, calendar_id, event_data) do
       Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
         with {:ok, response} <-
-               make_request_with_body(:post, calendar_path(calendar_id, "/events"), token, body,
+               make_request_with_body(:post, calendar_path(integration, calendar_id, "/events"), token, body,
                  headers: @silent_event_headers
                ) do
           {:ok, List.first(convert_to_common_format([response]))}
@@ -139,7 +139,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     with {:ok, body} <- event_body(event_data) do
       Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
         with {:ok, response} <-
-               make_request_with_body(:patch, event_path(event_id), token, body,
+               make_request_with_body(:patch, event_path(integration, event_id), token, body,
                  headers: @silent_event_headers
                ) do
           {:ok, List.first(convert_to_common_format([response]))}
@@ -160,7 +160,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
         with {:ok, response} <-
                make_request_with_body(
                  :patch,
-                 calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}"),
+                 calendar_path(integration, calendar_id, "/events/#{HTTP.segment(event_id)}"),
                  token,
                  body,
                  headers: @silent_event_headers
@@ -184,7 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   def patch_event(%CalendarIntegrationSchema{} = integration, event_id, body) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       with {:ok, response} <-
-             make_request_with_body(:patch, event_path(event_id), token, body,
+             make_request_with_body(:patch, event_path(integration, event_id), token, body,
                headers: @silent_event_headers
              ) do
         {:ok, List.first(convert_to_common_format([response]))}
@@ -203,7 +203,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   def insert_event(%CalendarIntegrationSchema{} = integration, calendar_id, body)
       when is_binary(calendar_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      make_request_with_body(:post, calendar_path(calendar_id, "/events"), token, body,
+      make_request_with_body(:post, calendar_path(integration, calendar_id, "/events"), token, body,
         headers: @silent_event_headers
       )
     end)
@@ -219,7 +219,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           {:ok, String.t()} | {:error, :unknown_calendar} | api_error()
   def get_event_calendar_id(%CalendarIntegrationSchema{} = integration, event_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      case make_request(:get, event_path(event_id, "/calendar"), token, %{"$select" => "id"}) do
+      case make_request(:get, event_path(integration, event_id, "/calendar"), token, %{"$select" => "id"}) do
         {:ok, %{"id" => id}} when is_binary(id) and id != "" -> {:ok, id}
         {:ok, _no_id} -> {:error, :unknown_calendar}
         error -> error
@@ -241,7 +241,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           {:ok, map()} | api_error()
   def get_event(%CalendarIntegrationSchema{} = integration, event_id, opts \\ []) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      make_request(:get, event_path(event_id), token, %{}, opts)
+      make_request(:get, event_path(integration, event_id), token, %{}, opts)
     end)
   end
 
@@ -265,7 +265,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       CalendarCircuitBreaker.call(:outlook, fn ->
-        make_request(:get, event_path(master_id), token, params)
+        make_request(:get, event_path(integration, master_id), token, params)
       end)
     end)
   end
@@ -293,7 +293,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     }
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      make_request(:get, event_path(master_id), token, params, body: :stored)
+      make_request(:get, event_path(integration, master_id), token, params, body: :stored)
     end)
   end
 
@@ -306,7 +306,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           {:ok, [calendar_event()]} | api_error()
   def list_instances(%CalendarIntegrationSchema{} = integration, event_id, start_time, end_time) do
     params = build_events_query_params(start_time, end_time)
-    list_events_for_path(integration, event_path(event_id, "/instances"), params)
+    list_events_for_path(integration, event_path(integration, event_id, "/instances"), params)
   end
 
   @doc """
@@ -327,7 +327,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
     with {:ok, calendars} <- list_calendars(integration) do
       Enum.reduce_while(calendars, {:ok, []}, fn %{"id" => calendar_id}, {:ok, found} ->
-        case list_events_for_path(integration, calendar_path(calendar_id, "/events"), params) do
+        case list_events_for_path(integration, calendar_path(integration, calendar_id, "/events"), params) do
           {:ok, events} -> {:cont, {:ok, found ++ events}}
           error -> {:halt, error}
         end
@@ -343,7 +343,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           :ok | api_error()
   def delete_event(%CalendarIntegrationSchema{} = integration, event_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      case make_request(:delete, event_path(event_id), token, %{}) do
+      case make_request(:delete, event_path(integration, event_id), token, %{}) do
         {:ok, _response} -> :ok
         {:error, :not_found, _msg} -> :ok
         error -> error
@@ -361,7 +361,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       case make_request(
              :delete,
-             calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}"),
+             calendar_path(integration, calendar_id, "/events/#{HTTP.segment(event_id)}"),
              token,
              %{}
            ) do
@@ -446,7 +446,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   """
   @spec get_event_raw(String.t(), String.t()) :: {:ok, map()} | api_error()
   def get_event_raw(token, event_id) do
-    make_request(:get, event_path(event_id), token, event_fields())
+    make_request(:get, "/me/events/#{HTTP.segment(event_id)}", token, event_fields())
   end
 
   # HTTP plumbing — used internally and by GraphSubscription
@@ -483,10 +483,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     )
   end
 
+  # The mailbox every resource of this integration is addressed to: the shared
+  # mailbox it is delegated to, or the signed-in user's own (`/me`).
+  defp mailbox_root(%CalendarIntegrationSchema{graph_mailbox: mailbox})
+       when is_binary(mailbox) and mailbox != "",
+       do: "/users/" <> HTTP.segment(mailbox)
+
+  defp mailbox_root(%CalendarIntegrationSchema{}), do: "/me"
+
+  defp calendar_path(integration, calendar_id, rest)
+       when is_map(integration) and is_binary(calendar_id) and is_binary(rest),
+       do: "#{mailbox_root(integration)}/calendars/#{HTTP.segment(calendar_id)}#{rest}"
+
   # Graph ids are base64 and may carry `/`, `+` or `=`, so each is encoded as
-  # a single path segment.
-  defp calendar_path(calendar_id, rest), do: "/me/calendars/#{HTTP.segment(calendar_id)}#{rest}"
-  defp event_path(event_id, rest \\ ""), do: "/me/events/#{HTTP.segment(event_id)}#{rest}"
+  # a single path segment. Event paths share the calendar's mailbox: an event
+  # read back in the shared mailbox is addressed under it, `/users/…`, not the
+  # signed-in user's `/me`, where Graph looks for it in vain.
+  defp event_path(integration, event_id, rest \\ ""),
+    do: "#{mailbox_root(integration)}/events/#{HTTP.segment(event_id)}#{rest}"
 
   defp read_preference(:text), do: ~s(outlook.timezone="UTC", outlook.body-content-type="text")
   defp read_preference(:stored), do: ~s(outlook.timezone="UTC")

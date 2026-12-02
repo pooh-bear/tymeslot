@@ -59,7 +59,7 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
 
     put_keys(data_encryption_keys: "2:#{@key_2}")
 
-    assert {:ok, verifier} = PendingFlow.consume(nonce, user.id, :google)
+    assert {:ok, verifier, _mailbox} = PendingFlow.consume(nonce, user.id, :google)
     assert Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false) == challenge
   end
 

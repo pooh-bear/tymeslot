@@ -37,6 +37,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
      |> assign(:health_states, %{})
      |> assign(:stuck_changes, %{})
      |> assign(:show_picker, false)
+     |> assign(:outlook_mailbox_prompt, false)
+     |> assign(:outlook_mailbox_value, "")
      |> assign(:managing_calendar_id, nil)
      |> assign(:rename_error, nil)
      |> assign(:rename_value, nil)
@@ -192,17 +194,53 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end)
   end
 
-  def handle_event("connect_provider", %{"provider" => provider}, socket)
+  def handle_event("connect_provider", %{"provider" => provider} = params, socket)
       when provider in ["google", "outlook"] do
-    case Calendar.initiate_oauth(
-           String.to_existing_atom(provider),
-           socket.assigns.current_user.id
-         ) do
-      {:ok, url} -> send(self(), {:external_redirect, url})
-      {:error, msg} -> Flash.error(msg)
-    end
+    # An optional Outlook delegation target: a shared mailbox typed with the
+    # connect request, carried in the flow and applied to the integration at
+    # the callback. Unset or blank stays the signed-in user's own mailbox.
+    mailbox = trimmed_mailbox(params["graph_mailbox"])
 
-    {:noreply, socket}
+    # Clicking the Outlook tile with no mailbox typed first asks: connect the
+    # signed-in user's own, or a shared mailbox it is delegated to?
+    if provider == "outlook" and mailbox == nil and params["graph_mailbox"] == nil do
+      {:noreply, assign(socket, outlook_mailbox_prompt: true, outlook_mailbox_value: "")}
+    else
+      opts = if provider == "outlook" and mailbox, do: [graph_mailbox: mailbox], else: []
+
+      case Calendar.initiate_oauth(
+             String.to_existing_atom(provider),
+             socket.assigns.current_user.id,
+             opts
+           ) do
+        {:ok, url} ->
+          send(self(), {:external_redirect, url})
+          {:noreply, assign(socket, outlook_mailbox_prompt: false)}
+
+        {:error, msg} ->
+          Flash.error(msg)
+
+          {:noreply, socket}
+      end
+    end
+  end
+
+  def handle_event("outlook_mailbox_skip", _params, socket) do
+    # Confirm the prompt empty: connect the signed-in user's own mailbox.
+    handle_event("connect_provider", %{"provider" => "outlook", "graph_mailbox" => ""}, socket)
+  end
+
+  def handle_event("outlook_mailbox_cancel", _params, socket) do
+    {:noreply, assign(socket, outlook_mailbox_prompt: false, outlook_mailbox_value: "")}
+  end
+
+  defp trimmed_mailbox(nil), do: nil
+
+  defp trimmed_mailbox(value) do
+    case String.trim(value) do
+      "" -> nil
+      mailbox -> mailbox
+    end
   end
 
   def handle_event("connect_provider", %{"provider" => provider}, socket)

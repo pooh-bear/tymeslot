@@ -15,6 +15,10 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowSchema do
     field :nonce, :string
     field :provider, :string
     field :code_verifier_encrypted, :binary
+    # An Outlook flow's delegation target typed with the connect request, read
+    # back by the callback; nil for every other provider and for a plain
+    # Outlook connect to the signed-in user's own mailbox.
+    field :graph_mailbox, :string
     field :expires_at, :utc_datetime
     field :consumed_at, :utc_datetime
 
@@ -27,7 +31,14 @@ defmodule Tymeslot.Integrations.Shared.OAuth.PendingFlowSchema do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(flow, attrs) do
     flow
-    |> cast(attrs, [:nonce, :user_id, :provider, :code_verifier_encrypted, :expires_at])
+    |> cast(attrs, [
+      :nonce,
+      :user_id,
+      :provider,
+      :code_verifier_encrypted,
+      :expires_at,
+      :graph_mailbox
+    ])
     |> validate_required([:nonce, :user_id, :provider, :code_verifier_encrypted, :expires_at])
     |> unique_constraint(:nonce)
     |> foreign_key_constraint(:user_id)

@@ -48,16 +48,18 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
     - `:return_to` — relative path to redirect to after the OAuth callback
     - `:login_hint`, `:integration_id` — target the account already
       connected when reconnecting
+    - `:graph_mailbox` — an Outlook delegation target (a shared mailbox the
+      signed-in user can write to), stored with the flow and applied to the
+      integration at the callback
   """
   @spec initiate(provider(), user_id(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def initiate(provider, user_id, opts \\ []) when is_integer(user_id) do
     %{label: label} = Map.fetch!(@providers, provider)
 
-    case PendingFlow.start(user_id, provider) do
-      {:ok, flow} ->
-        url_opts = Keyword.put(opts, :pkce, flow)
-        {:ok, url_helper(provider).authorization_url(user_id, redirect_uri(provider), url_opts)}
-
+    with {:ok, flow} <- PendingFlow.start(user_id, provider, opts),
+         url_opts = Keyword.put(opts, :pkce, flow) do
+      {:ok, url_helper(provider).authorization_url(user_id, redirect_uri(provider), url_opts)}
+    else
       {:error, _changeset} ->
         {:error, "Failed to setup #{label} OAuth"}
     end
@@ -80,12 +82,11 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
     %{config: config, helper: helper} = Map.fetch!(@providers, provider)
 
     with {:ok, validated} <- State.verify(state, config, user_id),
-         {:ok, code_verifier} <- PendingFlow.consume(validated.nonce, user_id, provider) do
-      helper.handle_callback(
-        code,
-        redirect_uri(provider),
-        Map.put(validated, :code_verifier, code_verifier)
-      )
+         {:ok, code_verifier, graph_mailbox} <-
+           PendingFlow.consume(validated.nonce, user_id, provider) do
+      flow = validated |> Map.put(:code_verifier, code_verifier) |> Map.put(:graph_mailbox, graph_mailbox)
+
+      helper.handle_callback(code, redirect_uri(provider), flow)
     end
   end
 

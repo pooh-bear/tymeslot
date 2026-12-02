@@ -54,7 +54,7 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
     helper = Map.fetch!(@exchange_helpers, provider)
 
     with {:ok, validated} <- State.verify(state, Map.fetch!(@state_providers, provider), user_id),
-         {:ok, code_verifier} <- PendingFlow.consume(validated.nonce, user_id, provider),
+         {:ok, code_verifier, _graph_mailbox} <- PendingFlow.consume(validated.nonce, user_id, provider),
          {:ok, tokens} <-
            helper.exchange_code_for_tokens(code, OAuth.redirect_uri(provider),
              code_verifier: code_verifier
