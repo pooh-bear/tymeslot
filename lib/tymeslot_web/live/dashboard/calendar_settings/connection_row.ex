@@ -250,7 +250,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   end
 
   defp reconnect_action(provider, _integration_id, myself) when provider in ["google", "outlook"],
-    do: ["phx-click": "connect_provider", "phx-value-provider": provider, "phx-target": myself]
+    do: [
+      "phx-click": "connect_provider",
+      "phx-value-provider": provider,
+      "phx-value-reconnect": "true",
+      "phx-target": myself
+    ]
 
   defp reconnect_action(_provider, integration_id, _myself),
     do: [

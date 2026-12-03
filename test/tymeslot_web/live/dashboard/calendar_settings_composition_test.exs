@@ -183,7 +183,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       assert_redirect(view, "https://accounts.google.com/o/oauth2/auth?fake=1")
     end
 
-    test "clicking Outlook Calendar initiates OAuth and redirects", %{conn: conn} do
+    test "clicking Outlook Calendar first offers the shared-mailbox prompt, then connects", %{
+      conn: conn
+    } do
       stub(Tymeslot.OutlookOAuthHelperMock, :authorization_url, fn _user_id,
                                                                    _redirect_uri,
                                                                    _opts ->
@@ -192,9 +194,19 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
 
+      # First click opens the mailbox prompt: own mailbox or shared delegation?
       view
       |> element("button[phx-click='connect_provider'][phx-value-provider='outlook']")
       |> render_click()
+
+      assert view
+             |> element("#outlook-mailbox-form")
+             |> has_element?()
+
+      # Confirming empty connects the signed-in user's own mailbox.
+      view
+      |> form("#outlook-mailbox-form", %{graph_mailbox: ""})
+      |> render_submit()
 
       assert_redirect(view, "https://login.microsoftonline.com/oauth?fake=1")
     end

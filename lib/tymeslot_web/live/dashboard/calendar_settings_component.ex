@@ -201,9 +201,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     # the callback. Unset or blank stays the signed-in user's own mailbox.
     mailbox = trimmed_mailbox(params["graph_mailbox"])
 
+    # Reconnect (an integration needing reauth) never prompts: the mailbox was
+    # chosen at connect time and re-granting must not change it.
     # Clicking the Outlook tile with no mailbox typed first asks: connect the
     # signed-in user's own, or a shared mailbox it is delegated to?
-    if provider == "outlook" and mailbox == nil and params["graph_mailbox"] == nil do
+    if provider == "outlook" and params["reconnect"] != "true" and mailbox == nil and
+         params["graph_mailbox"] == nil do
       {:noreply, assign(socket, outlook_mailbox_prompt: true, outlook_mailbox_value: "")}
     else
       opts = if provider == "outlook" and mailbox, do: [graph_mailbox: mailbox], else: []
@@ -225,24 +228,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  def handle_event("outlook_mailbox_skip", _params, socket) do
-    # Confirm the prompt empty: connect the signed-in user's own mailbox.
-    handle_event("connect_provider", %{"provider" => "outlook", "graph_mailbox" => ""}, socket)
-  end
-
-  def handle_event("outlook_mailbox_cancel", _params, socket) do
-    {:noreply, assign(socket, outlook_mailbox_prompt: false, outlook_mailbox_value: "")}
-  end
-
-  defp trimmed_mailbox(nil), do: nil
-
-  defp trimmed_mailbox(value) do
-    case String.trim(value) do
-      "" -> nil
-      mailbox -> mailbox
-    end
-  end
-
   def handle_event("connect_provider", %{"provider" => provider}, socket)
       when provider in @form_provider_strings do
     {:noreply,
@@ -252,6 +237,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   def handle_event("connect_provider", _params, socket) do
     Flash.error(dgettext("dashboard_calendar_settings", "Unsupported provider"))
     {:noreply, socket}
+  end
+
+  def handle_event("outlook_mailbox_skip", _params, socket) do
+    # Confirm the prompt empty: connect the signed-in user's own mailbox.
+    handle_event("connect_provider", %{"provider" => "outlook", "graph_mailbox" => ""}, socket)
+  end
+
+  def handle_event("outlook_mailbox_cancel", _params, socket) do
+    {:noreply, assign(socket, outlook_mailbox_prompt: false, outlook_mailbox_value: "")}
   end
 
   def handle_event("refresh_all_calendars", _params, socket) do
@@ -306,7 +300,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
         {:noreply, socket}
     end)
   end
-
   @calendar_states %{"off" => :off, "show" => :show, "block" => :block}
 
   def handle_event(
@@ -453,6 +446,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
       _other ->
         Flash.error(dgettext("dashboard_calendar_settings", "Invalid request"))
         {:noreply, socket}
+    end
+  end
+
+  defp trimmed_mailbox(nil), do: nil
+
+  defp trimmed_mailbox(value) do
+    case String.trim(value) do
+      "" -> nil
+      mailbox -> mailbox
     end
   end
 

@@ -72,7 +72,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         back_event="back_to_grid"
       >
         <:mailbox_prompt :if={@outlook_mailbox_prompt}>
-          <form phx-submit="connect_provider" phx-target={@myself} class="space-y-3">
+          <form
+            id="outlook-mailbox-form"
+            phx-submit="connect_provider"
+            phx-target={@myself}
+            class="space-y-3"
+          >
             <input type="hidden" name="provider" value="outlook" />
             <label class="block text-token-sm font-medium text-tymeslot-700">
               {dgettext(

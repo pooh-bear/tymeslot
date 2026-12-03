@@ -312,15 +312,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         if Regex.match?(~r/\A[^\s@]+@[^\s@]+\z/u, mailbox) do
           changeset
         else
-          add_error(changeset, :graph_mailbox,
-            message: dgettext_noop("errors", "is not a valid mailbox address")
+          add_error(
+            changeset,
+            :graph_mailbox,
+            dgettext_noop("errors", "is not a valid mailbox address")
           )
         end
 
       _other ->
-        add_error(changeset, :graph_mailbox,
-          message: dgettext_noop("errors", "is not a valid mailbox address")
+        add_error(
+          changeset,
+          :graph_mailbox,
+          dgettext_noop("errors", "is not a valid mailbox address")
         )
+
     end
   end
 
