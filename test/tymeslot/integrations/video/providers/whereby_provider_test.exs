@@ -19,8 +19,8 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
         "meetingId" => "9cf691bf-f2d5-4420-bda9-ee8607bb558b",
         "startDate" => "2026-12-02T10:00:00.000Z",
         "endDate" => "2027-01-01T10:00:00.000Z",
-        "roomUrl" => "https://gabe-digital.whereby.com/room-abc123",
-        "hostRoomUrl" => "https://gabe-digital.whereby.com/room-abc123?roomKey=eFhcG..i00ZG"
+        "roomUrl" => "https://example.whereby.com/room-abc123",
+        "hostRoomUrl" => "https://example.whereby.com/room-abc123?roomKey=eFhcG..i00ZG"
       },
       overrides
     )
@@ -144,7 +144,7 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
 
       assert {:ok, %RoomData{} = room} = WherebyProvider.create_meeting_room(config)
       assert room.room_id == "9cf691bf-f2d5-4420-bda9-ee8607bb558b"
-      assert room.meeting_url == "https://gabe-digital.whereby.com/room-abc123"
+      assert room.meeting_url == "https://example.whereby.com/room-abc123"
       assert room.provider_data[:host_room_url] =~ "roomKey="
       assert room.provider_config == config
     end
@@ -188,9 +188,9 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
     test "hands the organiser the host room URL when the API returned one" do
       room = %RoomData{
         room_id: "room-abc123",
-        meeting_url: "https://gabe-digital.whereby.com/room-abc123",
+        meeting_url: "https://example.whereby.com/room-abc123",
         provider_data: %{
-          host_room_url: "https://gabe-digital.whereby.com/room-abc123?roomKey=eFhcG..i00ZG"
+          host_room_url: "https://example.whereby.com/room-abc123?roomKey=eFhcG..i00ZG"
         },
         provider_config: %{api_key: "secret-key"}
       }
@@ -205,7 +205,7 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
     test "falls back to the plain room URL when the API returned no host URL" do
       room = %RoomData{
         room_id: "room-abc123",
-        meeting_url: "https://gabe-digital.whereby.com/room-abc123",
+        meeting_url: "https://example.whereby.com/room-abc123",
         provider_data: %{host_room_url: nil},
         provider_config: %{api_key: "secret-key"}
       }
@@ -219,8 +219,8 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
     test "hands every other participant the plain room URL" do
       room = %RoomData{
         room_id: "room-abc123",
-        meeting_url: "https://gabe-digital.whereby.com/room-abc123",
-        provider_data: %{host_room_url: "https://gabe-digital.whereby.com/room-abc123?roomKey=secret"},
+        meeting_url: "https://example.whereby.com/room-abc123",
+        provider_data: %{host_room_url: "https://example.whereby.com/room-abc123?roomKey=secret"},
         provider_config: %{api_key: "secret-key"}
       }
 
@@ -234,7 +234,7 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
 
   describe "extract_room_id/1" do
     test "reads the room name out of a Whereby URL" do
-      assert WherebyProvider.extract_room_id("https://gabe-digital.whereby.com/room-abc123") ==
+      assert WherebyProvider.extract_room_id("https://example.whereby.com/room-abc123") ==
                "room-abc123"
     end
 
