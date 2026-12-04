@@ -162,7 +162,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
       description:
         dgettext_noop(
           "integrations_video",
-          "Whereby Embedded meetings created from your API key for every booking"
+          "API key integration with automatic room creation"
         ),
       button_text: "Connect Whereby",
       click_event: "connect_whereby",
